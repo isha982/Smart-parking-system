@@ -1,0 +1,93 @@
+#include <Servo.h>
+#include <LiquidCrystal.h>
+
+// LCD pins: RS, EN, D4, D5, D6, D7
+LiquidCrystal lcd(12, 13, A0, A1, A2, A3);
+
+// Servo
+Servo gateServo;
+
+// Ultrasonic pins
+int trigPins[4] = {2, 4, 6, 8};
+int echoPins[4] = {3, 5, 7, 9};
+
+int buzzer = 11;
+
+long duration;
+int distance;
+int slots[4];
+
+void setup() {
+  lcd.begin(16, 2);
+  lcd.print("Parking System");
+
+  for (int i = 0; i < 4; i++) {
+    pinMode(trigPins[i], OUTPUT);
+    pinMode(echoPins[i], INPUT);
+  }
+
+  pinMode(buzzer, OUTPUT);
+
+  gateServo.attach(10);
+  gateServo.write(0); // gate closed
+
+  delay(2000);
+  lcd.clear();
+}
+
+int getDistance(int trig, int echo) {
+  digitalWrite(trig, LOW);
+  delayMicroseconds(2);
+
+  digitalWrite(trig, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(trig, LOW);
+
+  duration = pulseIn(echo, HIGH);
+  distance = duration * 0.034 / 2;
+
+  return distance;
+}
+
+void loop() {
+  int freeSlots = 0;
+
+  // Check all parking slots
+  for (int i = 0; i < 4; i++) {
+    int d = getDistance(trigPins[i], echoPins[i]);
+
+    if (d < 10) {
+      slots[i] = 0; // occupied
+    } else {
+      slots[i] = 1; // free
+      freeSlots++;
+    }
+  }
+
+  // LCD Display
+  lcd.setCursor(0, 0);
+  lcd.print("Slots Free: ");
+  lcd.print(freeSlots);
+  lcd.print("   ");
+
+  lcd.setCursor(0, 1);
+  lcd.print("S1:");
+  lcd.print(slots[0]);
+  lcd.print(" S2:");
+  lcd.print(slots[1]);
+  lcd.print(" S3:");
+  lcd.print(slots[2]);
+  lcd.print(" S4:");
+  lcd.print(slots[3]);
+
+  // Gate control
+  if (freeSlots > 0) {
+    gateServo.write(90); // open gate
+    digitalWrite(buzzer, LOW);
+  } else {
+    gateServo.write(0); // close gate
+    digitalWrite(buzzer, HIGH); // alert
+  }
+
+  delay(500);
+}
